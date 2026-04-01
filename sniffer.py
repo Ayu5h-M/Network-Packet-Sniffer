@@ -1,6 +1,10 @@
 from scapy.all import *
 
+captured_packets = []
+
 def packet_callback(packet):
+    captured_packets.append(packet)   # save packet
+
     if packet.haslayer(IP):
         ip = packet[IP]
 
@@ -20,15 +24,16 @@ def packet_callback(packet):
             print("Source Port:", udp.sport)
             print("Destination Port:", udp.dport)
 
-
-filter_type = input("Enter filter (tcp/udp/icmp/port 80) [default=tcp]: ")
-
+# user input filter
+filter_type = input("Enter filter (default=tcp): ")
 if filter_type == "":
     filter_type = "tcp"
 
-# 🔹 MODIFY THIS LINE
-sniff(filter=filter_type, prn=packet_callback, store=False)
-# diffrent filters 
-# sniff(filter="udp", prn=packet_callback, store=False)
-# sniff(filter="icmp", prn=packet_callback, store=False)
-# sniff(filter="port 443", prn=packet_callback,store=False)
+print("Capturing packets...")
+
+sniff(filter=filter_type, prn=packet_callback, count=20)
+
+# save after capture
+wrpcap("capture.pcap", captured_packets)
+
+print("\nPackets saved to capture.pcap")
