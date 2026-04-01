@@ -20,4 +20,15 @@ def packet_callback(packet):
             print("Source Port:", udp.sport)
             print("Destination Port:", udp.dport)
 
-sniff(prn=packet_callback, store=False)
+
+filter_type = input("Enter filter (tcp/udp/icmp/port 80) [default=tcp]: ")
+
+if filter_type == "":
+    filter_type = "tcp"
+
+# 🔹 MODIFY THIS LINE
+sniff(filter=filter_type, prn=packet_callback, store=False)
+# diffrent filters 
+# sniff(filter="udp", prn=packet_callback, store=False)
+# sniff(filter="icmp", prn=packet_callback, store=False)
+# sniff(filter="port 443", prn=packet_callback,store=False)
