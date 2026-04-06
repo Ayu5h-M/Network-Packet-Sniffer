@@ -17,6 +17,47 @@ tcp_streams = {}
 
 os.makedirs("extracted", exist_ok=True)
 
+# ---------------- OS DETECTION (IMPROVED) ----------------
+def detect_os(packet):
+    if packet.haslayer(IP):
+        ttl = packet[IP].ttl
+
+        window = None
+        if packet.haslayer(TCP):
+            window = packet[TCP].window
+
+        # Windows
+        if ttl <= 128:
+            if window in [8192, 65535]:
+                return "Windows"
+
+        # Linux
+        if ttl <= 64:
+            if window in [5840, 29200]:
+                return "Linux"
+
+        # Android
+        if ttl <= 64:
+            if window and 5000 < window < 6000:
+                return "Android"
+
+        # macOS / iOS
+        if ttl <= 64:
+            if window == 65535:
+                return "macOS / iOS"
+
+        # Network devices
+        if ttl > 128:
+            return "Router / Network Device"
+
+        # fallback
+        if ttl <= 64:
+            return "Linux-like"
+        elif ttl <= 128:
+            return "Windows-like"
+
+    return "Unknown"
+
 # ---------------- TCP STREAM PROCESSING ----------------
 def process_tcp_stream(packet):
     if packet.haslayer(TCP) and packet.haslayer(Raw):
@@ -63,7 +104,7 @@ def extract_from_stream(data):
             f.write(img)
         print("[+] PNG Recovered:", filename)
 
-# ---------------- RECONSTRUCT BUTTON ----------------
+# ---------------- RECONSTRUCT ----------------
 def reconstruct_all_streams():
     for key in tcp_streams:
         data = reassemble_stream(tcp_streams[key])
@@ -71,7 +112,7 @@ def reconstruct_all_streams():
 
     print("✅ Reconstruction Complete")
 
-# ---------------- SAFE GUI INSERT ----------------
+# ---------------- SAFE INSERT ----------------
 def safe_insert(values, tag, index):
     tree.insert("", "end", values=values, tags=(tag,), iid=str(index))
 
@@ -109,9 +150,13 @@ def packet_callback(packet):
         if ip_count[src] > 10 and tag != "danger":
             tag = "warning"
 
+        os_guess = detect_os(packet)
+
         index = len(packet_list) - 1
 
-        root.after(0, safe_insert, (src, dst, proto, info), tag, index)
+        root.after(0, safe_insert,
+                   (src, dst, proto, info, os_guess),
+                   tag, index)
 
 # ---------------- SNIFF ----------------
 def sniff_packets():
@@ -158,8 +203,12 @@ def apply_filter():
             elif packet.haslayer(ICMP):
                 proto = "ICMP"
 
+            os_guess = detect_os(packet)
+
             if keyword in src.lower() or keyword in dst.lower() or keyword in proto.lower():
-                tree.insert("", "end", values=(src, dst, proto, ""), iid=str(i))
+                tree.insert("", "end",
+                            values=(src, dst, proto, "", os_guess),
+                            iid=str(i))
 
 # ---------------- PACKET DETAILS ----------------
 def show_packet_details(event):
@@ -177,7 +226,7 @@ def show_packet_details(event):
 
     text.insert(tk.END, packet.show(dump=True))
 
-# ---------------- GRAPH (SAFE) ----------------
+# ---------------- GRAPH ----------------
 def update_graph():
     if len(timestamps) > 0:
         now = time.time()
@@ -194,9 +243,9 @@ def update_graph():
 # ---------------- GUI ----------------
 root = tk.Tk()
 root.title("Advanced Packet Sniffer")
-root.geometry("1000x700")
+root.geometry("1100x750")
 
-columns = ("Source IP", "Destination IP", "Protocol", "Info")
+columns = ("Source IP", "Destination IP", "Protocol", "Info", "OS")
 tree = ttk.Treeview(root, columns=columns, show="headings")
 
 for col in columns:
